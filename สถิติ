@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Experimental Design Architect</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Google Fonts: Noto Sans Thai for Thai support -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chosen Palette: Warm Neutrals (Stone) with Amber/Blue accents for data -->
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', sans-serif;
+            background-color: #f5f5f4; /* Stone-100 */
+        }
+        
+        /* Chart Container Styling - Mandatory per requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* Constraint width */
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px; /* Base height */
+            max-height: 400px;
+        }
+
+        /* Custom Scrollbar for horizontal scrolling areas */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #e7e5e4;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #a8a29e;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #78716c;
+        }
+
+        /* Drag and Drop Visuals */
+        .draggable_cell {
+            cursor: grab;
+            transition: all 0.2s ease;
+        }
+        .draggable_cell:active {
+            cursor: grabbing;
+        }
+        .drag-over {
+            border: 2px dashed #d97706 !important; /* Amber-600 */
+            background-color: #fef3c7 !important; /* Amber-100 */
+            transform: scale(0.95);
+        }
+        .opacity-ghost {
+            opacity: 0.4;
+        }
+
+        /* Soft transitions */
+        .transition-soft {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+
+    <!-- Application Structure Plan: 
+         - Header: Branding and core concept intro.
+         - Main Grid: 
+           - Left Sidebar: Controls (Input parameters, Design Type).
+           - Right Content: 
+             - Visualization Area: The generated layout grid (Horizontal).
+             - Analytics Area: Chart.js graph to verify "Balance" (Treatment counts).
+         - Footer: Credits and Instructions.
+         This structure separates "Configuration" from "Observation", allowing users to tweak inputs and immediately see visual feedback.
+    -->
+
+    <!-- Visualization & Content Choices:
+         - Layout Grid: HTML/Flexbox. Justification: Best for responsive grid layouts where cells need to accommodate text and remain draggable. SVG is rigid; HTML is fluid.
+         - Verification Chart: Chart.js Bar Chart. Justification: Provides a quick visual check that the randomization is "balanced" (all treatments appear equal times).
+         - Color Coding: Row-based coloring for Blocks (RCBD) to emphasize grouping.
+    -->
+
+    <!-- CONFIRMATION: NO SVG graphics used (except generic icons if needed, but using font/css shapes here). NO Mermaid JS used. -->
+</head>
+<body class="text-stone-800 flex flex-col min-h-screen">
+
+    <!-- 1. Header & Introduction -->
+    <header class="bg-white shadow-sm border-b border-stone-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-stone-800 rounded-lg flex items-center justify-center text-white font-bold text-xl">E</div>
+                <div>
+                    <h1 class="text-xl font-bold text-stone-900 leading-tight">Experimental Design Architect</h1>
+                    <p class="text-xs text-stone-500">เครื่องมือออกแบบและสุ่มผังการทดลอง</p>
+                </div>
+            </div>
+            <button onclick="window.print()" class="text-sm text-stone-500 hover:text-stone-800 transition-colors">
+                🖨️ พิมพ์รายงาน
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Contextual Intro Paragraph -->
+        <section class="mb-8 max-w-4xl mx-auto text-center">
+            <h2 class="text-2xl font-semibold mb-3 text-stone-800">เปลี่ยนแนวคิดการวิจัยสู่แผนผังที่จับต้องได้</h2>
+            <p class="text-stone-600 leading-relaxed">
+                แอปพลิเคชันนี้ช่วยให้นักวิจัยและนักศึกษาสามารถสร้างแผนผังการทดลองทางสถิติ (Statistical Experimental Design) ได้อย่างรวดเร็วและแม่นยำ 
+                รองรับทั้งแบบ <strong>RCBD</strong> ที่เน้นการควบคุมความแปรปรวนระหว่างบล็อก และ <strong>CRD</strong> สำหรับสภาพแวดล้อมที่สม่ำเสมอ 
+                ด้วยฟังก์ชัน Drag & Drop คุณสามารถปรับแต่งตำแหน่งให้เข้ากับสภาพพื้นที่จริงโดยไม่เสียคุณสมบัติการสุ่ม
+            </p>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- 2. Control Panel (Sidebar) -->
+            <aside class="lg:col-span-4 space-y-6">
+                
+                <!-- Design Selection Card -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200">
+                    <h3 class="font-bold text-lg mb-4 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-xs">1</span>
+                        เลือกรูปแบบ (Design Type)
+                    </h3>
+                    <div class="space-y-3">
+                        <label class="flex items-start p-3 border border-stone-200 rounded-lg cursor-pointer hover:bg-stone-50 transition-soft has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50">
+                            <input type="radio" name="designType" value="RCBD" class="mt-1 text-amber-600 focus:ring-amber-500" checked onchange="app.toggleDesign(this.value)">
+                            <div class="ml-3">
+                                <span class="block font-medium text-stone-900">RCBD (บล็อกสุ่มสมบูรณ์)</span>
+                                <span class="block text-xs text-stone-500 mt-1">เหมาะสำหรับพื้นที่ที่มีความแปรปรวน แบ่งเป็นกลุ่ม (Blocks) เพื่อลด Error</span>
+                            </div>
+                        </label>
+                        <label class="flex items-start p-3 border border-stone-200 rounded-lg cursor-pointer hover:bg-stone-50 transition-soft has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50">
+                            <input type="radio" name="designType" value="CRD" class="mt-1 text-amber-600 focus:ring-amber-500" onchange="app.toggleDesign(this.value)">
+                            <div class="ml-3">
+                                <span class="block font-medium text-stone-900">CRD (สุ่มสมบูรณ์)</span>
+                                <span class="block text-xs text-stone-500 mt-1">เหมาะสำหรับห้องแล็บหรือพื้นที่ที่สม่ำเสมอ สุ่มอิสระทั้งหมด</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Parameters Card -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200">
+                    <h3 class="font-bold text-lg mb-4 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-xs">2</span>
+                        กำหนดค่าพารามิเตอร์
+                    </h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">จำนวนทรีตเมนต์ (Treatments)</label>
+                            <input type="number" id="inputT" value="8" min="2" class="w-full rounded-lg border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 p-2 border">
+                        </div>
+                        
+                        <div>
+                            <label id="labelR_B" class="block text-sm font-medium text-stone-700 mb-1">จำนวนบล็อก (Blocks)</label>
+                            <input type="number" id="inputB" value="3" min="2" class="w-full rounded-lg border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 p-2 border">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">
+                                คอลัมน์ต่อกลุ่ม (Layout Columns)
+                                <span class="text-xs text-stone-400 font-normal ml-1">(หารจำนวนทรีตเมนต์ลงตัว)</span>
+                            </label>
+                            <input type="number" id="inputCols" value="2" min="1" class="w-full rounded-lg border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 p-2 border">
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-stone-100">
+                        <label class="block text-sm font-medium text-stone-700 mb-2">กำหนดชื่อทรีตเมนต์ (Custom Names)</label>
+                        <textarea id="inputCustomNames" rows="4" class="w-full rounded-lg border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 text-sm p-2 border font-mono" placeholder="ใส่ชื่อทรีตเมนต์ (บรรทัดละชื่อ)&#10;Control&#10;Formula A&#10;Formula B..."></textarea>
+                    </div>
+
+                    <button onclick="app.generate()" class="w-full mt-6 bg-stone-800 hover:bg-stone-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-all transform active:scale-95 flex items-center justify-center gap-2">
+                        <span>🚀</span> สร้างแผนผังใหม่
+                    </button>
+                </div>
+
+            </aside>
+
+            <!-- 3. Visualization Area (Main Content) -->
+            <section class="lg:col-span-8 space-y-8">
+                
+                <!-- Layout Visualizer -->
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+                    <div class="p-4 border-b border-stone-100 bg-stone-50 flex justify-between items-center">
+                        <h3 class="font-bold text-lg text-stone-800" id="layoutHeader">แผนผังการจัดวาง (Layout View)</h3>
+                        <span class="text-xs text-stone-500 bg-white px-2 py-1 rounded border border-stone-200">Drag & Drop Enabled</span>
+                    </div>
+                    
+                    <div class="p-6 overflow-x-auto custom-scrollbar bg-white">
+                        <!-- Dynamic Grid Container -->
+                        <div id="layoutGrid" class="min-w-[600px] pb-4">
+                            <!-- JS will populate this -->
+                            <div class="text-center text-stone-400 py-12">
+                                กดปุ่ม "สร้างแผนผังใหม่" เพื่อเริ่มต้น
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-amber-50 px-6 py-3 text-xs text-amber-800 border-t border-amber-100">
+                        💡 <strong>Tip:</strong> คลิกที่ชื่อ "บล็อก" หรือ "ตำแหน่ง" เพื่อแก้ไขข้อความ และลากกล่องทรีตเมนต์เพื่อสลับตำแหน่งได้ตามต้องการ
+                    </div>
+                </div>
+
+                <!-- 4. Data Clarity & Analysis -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    
+                    <!-- Summary Stats -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200">
+                        <h4 class="font-bold text-stone-700 mb-4 border-b pb-2">สรุปข้อมูลการออกแบบ</h4>
+                        <div id="summaryStats" class="text-sm text-stone-600 space-y-2">
+                            <!-- JS Populated -->
+                            <p>-</p>
+                        </div>
+                    </div>
+
+                    <!-- Quality Check Chart -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200">
+                        <h4 class="font-bold text-stone-700 mb-4 border-b pb-2">ตรวจสอบความสมดุล (Balance Check)</h4>
+                        <p class="text-xs text-stone-500 mb-4">กราฟแสดงจำนวนซ้ำของแต่ละทรีตเมนต์ (ควรเท่ากันทั้งหมด)</p>
+                        
+                        <!-- Chart Container wrapped correctly -->
+                        <div class="chart-container">
+                            <canvas id="balanceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-stone-800 text-stone-400 py-8 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="mb-2">Experimental Design Architect - Single Page Application</p>
+            <p class="text-xs text-stone-500">สร้างขึ้นเพื่อสนับสนุนงานวิจัยและการศึกษา</p>
+        </div>
+    </footer>
+
+    <!-- LOGIC SCRIPT -->
+    <script>
+        const app = {
+            state: {
+                design: 'RCBD',
+                T: 8,
+                B: 3, // Or R for CRD
+                cols: 2,
+                layout: [], // layout[block][plot]
+                treatmentNames: []
+            },
+            
+            elements: {
+                inputT: document.getElementById('inputT'),
+                inputB: document.getElementById('inputB'),
+                inputCols: document.getElementById('inputCols'),
+                customNames: document.getElementById('inputCustomNames'),
+                layoutGrid: document.getElementById('layoutGrid'),
+                summaryStats: document.getElementById('summaryStats'),
+                labelR_B: document.getElementById('labelR_B'),
+                layoutHeader: document.getElementById('layoutHeader')
+            },
+
+            chartInstance: null,
+
+            init() {
+                this.generate();
+            },
+
+            toggleDesign(val) {
+                this.state.design = val;
+                this.elements.labelR_B.innerText = val === 'RCBD' ? 'จำนวนบล็อก (Blocks)' : 'จำนวนซ้ำ (Replications)';
+                this.generate(); // Auto regenerate visual on switch
+            },
+
+            getTreatmentNames() {
+                const raw = this.elements.customNames.value.trim();
+                const lines = raw.split('\n').filter(l => l.trim().length > 0);
+                
+                const count = parseInt(this.elements.inputT.value) || 8;
+                
+                let finalNames = [];
+                if (lines.length > 0) {
+                    finalNames = lines;
+                    // If custom names provided, update T input visually but keep logic consistent if T > lines
+                    // Ideally, T should match lines.length if custom names are used exclusively.
+                    // For this UX, we'll favor T input count, filling/cutting as needed.
+                }
+
+                // Fallback generation
+                if (finalNames.length < count) {
+                    for (let i = finalNames.length; i < count; i++) {
+                        finalNames.push(`T${i + 1}`);
+                    }
+                }
+                
+                return finalNames.slice(0, count);
+            },
+
+            shuffle(array) {
+                let currentIndex = array.length, randomIndex;
+                while (currentIndex != 0) {
+                    randomIndex = Math.floor(Math.random() * currentIndex);
+                    currentIndex--;
+                    [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+                }
+                return array;
+            },
+
+            generate() {
+                // 1. Gather Inputs
+                this.state.T = parseInt(this.elements.inputT.value) || 2;
+                this.state.B = parseInt(this.elements.inputB.value) || 2;
+                this.state.cols = parseInt(this.elements.inputCols.value) || 1;
+                
+                // Validate Columns
+                if (this.state.T % this.state.cols !== 0) {
+                    alert(`จำนวนทรีตเมนต์ (${this.state.T}) ต้องหารด้วยจำนวนคอลัมน์ (${this.state.cols}) ลงตัว`);
+                    return;
+                }
+
+                // 2. Prepare Data
+                const baseTreatments = this.getTreatmentNames();
+                this.state.treatmentNames = baseTreatments;
+                this.state.layout = [];
+
+                // 3. Randomization Logic
+                if (this.state.design === 'RCBD') {
+                    // RCBD: Randomize within each block
+                    for (let b = 0; b < this.state.B; b++) {
+                        const blockRow = this.shuffle([...baseTreatments]);
+                        this.state.layout.push(blockRow);
+                    }
+                } else {
+                    // CRD: Pool all, shuffle, then distribute
+                    let pool = [];
+                    for (let t = 0; t < this.state.T; t++) {
+                        for (let r = 0; r < this.state.B; r++) { // B acts as Replications here
+                            pool.push(baseTreatments[t]);
+                        }
+                    }
+                    pool = this.shuffle(pool);
+                    
+                    // Split back into "Rows" for visualization (purely cosmetic rows in CRD)
+                    const plotsPerRow = this.state.T; // Standardize row width to T
+                    for (let r = 0; r < this.state.B; r++) {
+                        const rowSlice = pool.slice(r * plotsPerRow, (r + 1) * plotsPerRow);
+                        this.state.layout.push(rowSlice);
+                    }
+                }
+
+                // 4. Render
+                this.renderGrid();
+                this.renderStats();
+                this.updateChart();
+            },
+
+            renderGrid() {
+                const { layout, T, B, cols, design } = this.state;
+                const rowsPerBlock = T / cols;
+                const groupName = design === 'RCBD' ? 'บล็อก' : 'กลุ่ม/แถว';
+                
+                let html = '';
+
+                // Header
+                html += `<div class="flex border-b border-stone-300 bg-stone-100 font-bold text-stone-600">`;
+                html += `<div class="w-24 flex-shrink-0 p-3 border-r border-stone-300 flex items-center justify-center">${groupName}</div>`;
+                // Column headers
+                for(let c=0; c<cols; c++) {
+                    const start = (c * rowsPerBlock) + 1;
+                    const end = (c + 1) * rowsPerBlock;
+                    html += `<div class="flex-1 p-3 text-center border-r border-stone-300 last:border-0">ตำแหน่ง ${start}-${end}</div>`;
+                }
+                html += `</div>`;
+
+                // Body
+                layout.forEach((row, rowIndex) => {
+                    const rowId = rowIndex + 1;
+                    // Color Logic based on Block Index (cycling pastel colors)
+                    const colors = ['bg-rose-50', 'bg-blue-50', 'bg-emerald-50', 'bg-amber-50', 'bg-violet-50'];
+                    const bgClass = colors[rowIndex % colors.length];
+                    const borderClass = rowIndex > 0 ? 'mt-4' : ''; // Separation
+
+                    html += `<div class="flex ${bgClass} ${borderClass} border border-stone-200 rounded-lg overflow-hidden shadow-sm">`;
+                    
+                    // Label Column
+                    html += `<div class="w-24 flex-shrink-0 p-4 border-r border-stone-200 flex items-center justify-center font-bold text-stone-600 bg-stone-100/50" contenteditable="true">
+                                ${groupName} ${rowId}
+                             </div>`;
+                    
+                    // Data Columns Container
+                    html += `<div class="flex flex-grow">`;
+                    
+                    for(let c=0; c<cols; c++) {
+                        html += `<div class="flex-1 flex flex-col border-r border-stone-200 last:border-0">`;
+                        
+                        for(let r=0; r<rowsPerBlock; r++) {
+                            const plotIndex = (c * rowsPerBlock) + r;
+                            const val = row[plotIndex];
+                            
+                            html += `<div class="draggable_cell relative p-4 text-center border-b border-stone-200 last:border-0 hover:bg-white hover:shadow-inner cursor-grab font-medium text-stone-800"
+                                        draggable="true"
+                                        data-row="${rowIndex}"
+                                        data-col="${plotIndex}"
+                                        ondragstart="dragHandler.start(event)"
+                                        ondragend="dragHandler.end(event)"
+                                        ondragover="dragHandler.over(event)"
+                                        ondrop="dragHandler.drop(event)">
+                                        ${val}
+                                     </div>`;
+                        }
+                        
+                        html += `</div>`;
+                    }
+
+                    html += `</div></div>`;
+                });
+
+                this.elements.layoutGrid.innerHTML = html;
+                this.elements.layoutHeader.innerText = `แผนผังการจัดวาง (${design} Mode)`;
+            },
+
+            renderStats() {
+                const { T, B, design, cols } = this.state;
+                const totalPlots = T * B;
+                
+                this.elements.summaryStats.innerHTML = `
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <span class="block text-xs text-stone-400">รูปแบบ (Design)</span>
+                            <span class="font-bold text-lg text-amber-600">${design}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-stone-400">จำนวนแปลงรวม (Total Plots)</span>
+                            <span class="font-bold text-lg text-stone-800">${totalPlots}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-stone-400">ขนาดทรีตเมนต์ (Treatments)</span>
+                            <span class="font-bold text-stone-800">${T}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-stone-400">${design === 'RCBD' ? 'บล็อก (Blocks)' : 'ซ้ำ (Reps)'}</span>
+                            <span class="font-bold text-stone-800">${B}</span>
+                        </div>
+                        <div class="col-span-2 border-t pt-2 mt-1">
+                            <span class="block text-xs text-stone-400">โครงสร้างภายในบล็อก</span>
+                            <span class="text-sm font-mono text-stone-600">${T / cols} แถว x ${cols} คอลัมน์</span>
+                        </div>
+                    </div>
+                `;
+            },
+
+            updateChart() {
+                // Count treatments for verification
+                const counts = {};
+                this.state.treatmentNames.forEach(t => counts[t] = 0);
+                
+                this.state.layout.flat().forEach(t => {
+                    if (counts[t] !== undefined) counts[t]++;
+                });
+
+                const labels = Object.keys(counts);
+                const data = Object.values(counts);
+
+                if (this.chartInstance) {
+                    this.chartInstance.destroy();
+                }
+
+                const ctx = document.getElementById('balanceChart').getContext('2d');
+                this.chartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'จำนวนซ้ำ (Replications)',
+                            data: data,
+                            backgroundColor: '#fbbf24', // Amber-400
+                            borderColor: '#d97706', // Amber-600
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `Count: ${context.raw}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { stepSize: 1 },
+                                grid: { color: '#f5f5f4' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+        };
+
+        // Drag and Drop Logic Namespace
+        const dragHandler = {
+            dragSrc: null,
+
+            start(e) {
+                this.dragSrc = e.target;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/html', e.target.innerHTML);
+                e.target.classList.add('opacity-ghost');
+            },
+
+            over(e) {
+                if (e.preventDefault) e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const target = e.target.closest('.draggable_cell');
+                if (target) target.classList.add('drag-over');
+                return false;
+            },
+
+            end(e) {
+                e.target.classList.remove('opacity-ghost');
+                document.querySelectorAll('.draggable_cell').forEach(el => el.classList.remove('drag-over'));
+            },
+
+            drop(e) {
+                if (e.stopPropagation) e.stopPropagation();
+                
+                const target = e.target.closest('.draggable_cell');
+                if (this.dragSrc !== target && target) {
+                    // 1. Get Indices
+                    const srcRow = parseInt(this.dragSrc.dataset.row);
+                    const srcCol = parseInt(this.dragSrc.dataset.col);
+                    const tgtRow = parseInt(target.dataset.row);
+                    const tgtCol = parseInt(target.dataset.col);
+
+                    // 2. Swap in State
+                    const temp = app.state.layout[srcRow][srcCol];
+                    app.state.layout[srcRow][srcCol] = app.state.layout[tgtRow][tgtCol];
+                    app.state.layout[tgtRow][tgtCol] = temp;
+
+                    // 3. Re-render
+                    app.renderGrid();
+                    app.updateChart(); // Check balance (though swap doesn't change total count)
+                }
+                return false;
+            }
+        };
+
+        // Initialize App
+        window.onload = () => app.init();
+
+    </script>
+</body>
+</html>
